@@ -48,3 +48,36 @@ spec:
               command: ["test", "-p", "/app/response"]
             initialDelaySeconds: 5
             periodSeconds: 15
+        - name: wisecow-status
+          image: ghcr.io/sanjeev-kumar78/accuknox-wisecow:latest
+          imagePullPolicy: Always
+          command: ["python3", "/app/scripts/status_server.py"]
+          ports:
+            - containerPort: 8080
+          env:
+            - name: HEALTH_TARGET_URL
+              value: "http://127.0.0.1:4499/"
+            - name: ACCESS_LOG_PATH
+              value: "/tmp/wisecow-access.log"
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: "25m"
+              memory: "32Mi"
+            limits:
+              cpu: "100m"
+              memory: "64Mi"
+          readinessProbe:
+            tcpSocket:
+              port: 8080
+            initialDelaySeconds: 3
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 15

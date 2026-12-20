@@ -17,6 +17,11 @@ This repository contains the complete production-ready setup for containerizing 
 │   ├── deployment.yaml        # Hardened 2-replica Deployment (non-root, exec probes)
 │   ├── service.yaml           # ClusterIP Service (port 80 -> targetPort 4499)
 │   └── ingress-tls.yaml       # NGINX Ingress with TLS termination (wisecow-tls)
+├── scripts/
+│   ├── log_analyzer.py        # PS2 Objective 3: Apache/Nginx log analyzer
+│   ├── app_health_checker.py  # PS2 Objective 4: HTTP/HTTPS app health checker
+│   ├── status_server.py       # Sidecar HTTP server exposing /health and /logs
+│   └── sample_access.log      # Sample log file for testing log_analyzer.py
 ├── .dockerignore
 ├── ARCHITECTURE.md            # Standalone architecture & sequence diagrams
 ├── Dockerfile                 # Hardened Debian Trixie Slim image
@@ -149,3 +154,33 @@ The workflow in [`.github/workflows/ci-cd.yml`](.github/workflows/ci-cd.yml) run
 ### Required GitHub Setup
 1. The image in `k8s/deployment.yaml` is set to `ghcr.io/sanjeev-kumar78/accuknox-wisecow:latest` (and `ci-cd.yml` automatically lowercases `github.repository` for GHCR).
 2. Add a repository secret named `KUBE_CONFIG` containing your base64-encoded `kubeconfig` (with `127.0.0.1` replaced by your VM's external IP).
+
+---
+
+## Problem Statement 2 — Automation Scripts (Python)
+
+Both scripts in `scripts/` use only the Python standard library (no extra `pip` packages required).
+
+### 1. Log File Analyzer ([`scripts/log_analyzer.py`](scripts/log_analyzer.py))
+Parses Apache/Nginx access logs for HTTP status code distribution, total **404** errors, most requested pages, and top client IP addresses.
+
+```bash
+python scripts/log_analyzer.py scripts/sample_access.log
+```
+
+### 2. Application Health Checker ([`scripts/app_health_checker.py`](scripts/app_health_checker.py))
+Checks one or more HTTP/HTTPS endpoints, classifies each as `UP` (`2xx`/`3xx`) or `DOWN` (`4xx`/`5xx`, timeout, or connection error), measures latency, and optionally polls continuously (`--interval`) or appends logs (`--log-file`). Exits `0` if all targets are `UP` and `1` otherwise.
+
+```bash
+# Single check (use -k / --insecure for self-signed TLS certs)
+python scripts/app_health_checker.py -k https://localhost:9443
+
+# Continuous monitoring every 10s with log output
+python scripts/app_health_checker.py --interval 10 --log-file health.log https://example.com
+```
+
+### 3. Live Routes via Sidecar ([`scripts/status_server.py`](scripts/status_server.py))
+Runs as a lightweight sidecar container (`wisecow-status`, port `8080`) in the same Pod as `wisecow.sh` (`4499`), routed through NGINX Ingress so evaluators can inspect everything in a browser:
+- `/` → Wisecow ASCII art (`wisecow.sh:4499`)
+- `/health` (and `/health?format=json`) → Live `app_health_checker.py` check against `http://127.0.0.1:4499/`
+- `/logs` (and `/logs?format=json`, `/logs?source=sample`) → Processed `log_analyzer.py` report plus the last 20 raw access log lines

@@ -13,3 +13,7 @@ spec:
       protocol: TCP
       port: 80
       targetPort: 4499
+    - name: status
+      protocol: TCP
+      port: 8080
+      targetPort: 8080

@@ -9,19 +9,21 @@ RUN apt-get update && \
         cowsay \
         fortune-mod \
         fortunes-min \
-        netcat-openbsd && \
+        netcat-openbsd \
+        python3 && \
     rm -rf /var/lib/apt/lists/* && \
     useradd -m -u 10001 -s /bin/bash wisecow
 
 WORKDIR /app
 
 COPY wisecow.sh .
+COPY scripts/ ./scripts/
 RUN sed -i 's/\r$//' wisecow.sh && \
     chmod +x wisecow.sh && \
     chown -R wisecow:wisecow /app
 
 USER wisecow
 
-EXPOSE 4499
+EXPOSE 4499 8080
 
 CMD ["./wisecow.sh"]
